@@ -22,45 +22,28 @@ A self-hosted web app (installable on your phone like a real app) for couples or
 
 ## Deploy
 
-### Docker Compose (any Linux box / VM)
+GitHub Actions builds a ready-made image on every push: `ghcr.io/nulljayden/scoreboard:latest` (amd64 + arm64). You never have to build it yourself.
+
+### TrueNAS SCALE (Install via YAML)
+
+1. Create a dataset for the data, e.g. `/mnt/tank/apps/scoreboard`.
+2. **Apps → Discover Apps → ⋮ (top right) → Install via YAML**.
+3. Paste [`truenas-app.yaml`](truenas-app.yaml), change the volume path and timezone, then save.
+4. Open `http://<truenas-ip>:47823`.
+
+To update: in Apps, stop and start the app (it pulls `:latest` each start), or use **Update** if offered.
+
+### Any Docker host (Compose)
 
 ```bash
-git clone https://github.com/nulljayden/scoreboard.git
+curl -O https://raw.githubusercontent.com/nulljayden/scoreboard/main/docker-compose.yml
 ```
 
 ```bash
-cd scoreboard && docker compose up -d --build
+docker compose up -d
 ```
 
 Then open `http://<server-ip>:47823`.
-
-### TrueNAS SCALE (Apps → Discover → ⋮ → Install via YAML)
-
-TrueNAS can't build from a Dockerfile in the UI, so build the image once on any Docker host (or the TrueNAS shell), then use a YAML like this:
-
-```yaml
-services:
-  scoreboard:
-    image: scoreboard:latest
-    restart: unless-stopped
-    ports:
-      - "47823:47823"
-    volumes:
-      - /mnt/<pool>/apps/scoreboard:/data
-    environment:
-      TZ: America/New_York
-      ALLOW_SIGNUP: "true"
-```
-
-Build the image from the TrueNAS shell:
-
-```bash
-git clone https://github.com/nulljayden/scoreboard.git /mnt/<pool>/apps/scoreboard-src
-```
-
-```bash
-docker build -t scoreboard:latest /mnt/<pool>/apps/scoreboard-src
-```
 
 ### Environment variables
 

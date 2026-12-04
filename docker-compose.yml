@@ -1,7 +1,7 @@
 services:
   scoreboard:
-    build: .
-    image: scoreboard:latest
+    image: ghcr.io/nulljayden/scoreboard:latest   # prebuilt by GitHub Actions
+    # build: .                                    # or uncomment to build locally
     container_name: scoreboard
     restart: unless-stopped
     ports:

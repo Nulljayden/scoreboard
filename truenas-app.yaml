@@ -1,0 +1,15 @@
+# TrueNAS SCALE: Apps -> Discover Apps -> ⋮ (top right) -> Install via YAML
+# Paste this whole file. Change the two lines marked CHANGE ME first.
+services:
+  scoreboard:
+    image: ghcr.io/nulljayden/scoreboard:latest
+    pull_policy: always
+    restart: unless-stopped
+    ports:
+      - "47823:47823"
+    volumes:
+      - /mnt/tank/apps/scoreboard:/data   # CHANGE ME: a dataset path on your pool
+    environment:
+      TZ: America/New_York                 # CHANGE ME: your timezone
+      ALLOW_SIGNUP: "true"                 # set "false" once you've both signed up
+      # GIPHY_API_KEY: ""                  # optional: GIF search on the Board
