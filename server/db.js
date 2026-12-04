@@ -117,6 +117,10 @@ CREATE TABLE IF NOT EXISTS roadmap_progress (
 );
 `);
 
+// Lightweight migrations for databases created by earlier versions.
+const cols = (t) => db.prepare(`PRAGMA table_info(${t})`).all().map(c => c.name);
+if (!cols('users').includes('widget_token')) db.exec('ALTER TABLE users ADD COLUMN widget_token TEXT');
+
 // Small helpers so the rest of the code reads cleanly.
 const q = {
   get: (sql, ...p) => db.prepare(sql).get(...p),

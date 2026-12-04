@@ -66,6 +66,14 @@ Put it behind your usual reverse proxy (Nginx Proxy Manager, Traefik, Caddy…) 
 - **iPhone:** Safari → Share → *Add to Home Screen*
 - **Android:** Chrome → ⋮ → *Install app*
 
+## Phone home-screen widgets
+
+Put scores, streaks, steps, goals and **fun stats** (couple streak, marathons walked, "farther than London → Paris", pizza slices burned, biggest day ever…) on your home screen. Setup lives in **Settings → Home-screen widgets**, which also has a live preview.
+
+- **iPhone (home + lock screen):** install the free **Scriptable** app, tap *Copy iPhone widget script* in Settings, paste it into a new Scriptable script, then add a Scriptable widget. The widget's *Parameter* picks the view: `score`, `streaks`, `steps`, `goals`, `fun`, `topics`, `couple`, `dashboard` (blank = automatic).
+- **Android:** use any "website widget" app with your widget link (`/widget.html?token=…&view=…`), or build a native-looking widget in **KWGT** with `$wg("<data URL>", json, ".flat.me_score_week")$`.
+- Widgets use a separate **read-only** token, which you can reset anytime.
+
 ## Step & workout sync
 
 Browsers can't read Apple Health or Android Health Connect, so the phone pushes the numbers. Each user has a private sync URL in **Settings → Step & workout sync**:

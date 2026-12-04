@@ -41,7 +41,7 @@ export async function render(main) {
       const html = W[w.id](ctx);
       return html ? `<section class="card ${def.wide ? 'w-wide' : ''}" data-w="${w.id}">${html}</section>` : '';
     }).join('')}</div>
-    <div style="text-align:center;margin-top:16px"><a class="btn sm ghost" href="#/settings/widgets">🧩 Customize home</a></div>`;
+    <div style="text-align:center;margin-top:16px"><a class="btn sm ghost" href="#/settings/widgets">🧩 Customize home</a> <a class="btn sm ghost" href="#/settings/phone-widgets">📱 Phone widgets</a></div>`;
   bindScope(main, () => render(main));
 
   const series = (key) => S.map(s => ({ name: s.name, cls: s.cls, values: d.activity[s.id].map(x => x[key]) }));

@@ -1,8 +1,21 @@
 // Profile, appearance, home widgets, phone/watch step sync, security.
 import { get, patch, post } from '../api.js';
 import { esc, $, $$, avatar, emojiGrid, swatches, bindPickers, toast, errToast, copyText, EMOJIS } from '../ui.js';
-import { state, pageHead, refreshMe, applyTheme } from '../app.js';
+import { state, pageHead, refreshMe, applyTheme, accepted } from '../app.js';
 import { WIDGETS, widgetPrefs } from './home.js';
+
+const WVIEWS = [
+  ['', 'Automatic', 'score on small/medium, dashboard on large'],
+  ['score', '⚔️ Score', 'you vs partner this week + a fun fact'],
+  ['streaks', '🔥 Streaks', 'every topic\'s streak for both of you, ✓ if done today'],
+  ['steps', '👟 Steps', 'steps today with progress to 10k'],
+  ['goals', '🎯 Goals', 'goal progress and days left'],
+  ['fun', '✨ Fun stats', 'marathons walked, pizza burned, couple streak… (rotates hourly)'],
+  ['topics', '🏁 Who leads', 'leader per topic with split bars'],
+  ['couple', '💞 Us', 'couple streak, days together, totals, latest badge'],
+  ['dashboard', '📋 Dashboard', 'score + streaks + goals (best as large)'],
+];
+const WSIZES = { s: [170, 170], m: [360, 170], l: [360, 380] };
 
 export async function render(main, [section]) {
   const me = state.me;
@@ -49,6 +62,34 @@ export async function render(main, [section]) {
         <li>No automation app? Just log steps manually in the Exercise topic — it takes 5 seconds.</li></ol></details>
       <details style="margin-top:8px"><summary><b>🧪 Test it</b></summary>
         <code class="copy small" id="curl">curl -X POST "${esc(base)}/api/ingest/health?token=${esc(me.ingestToken)}" -H "Content-Type: application/json" -d '{"steps": 1234}'</code></details>
+    </section>
+
+    <section class="card" id="phone-widgets"><div class="card-head"><h2>📱 Home-screen widgets</h2></div>
+      <p class="small muted" style="margin-top:0">Put your scores, streaks, steps, goals and fun stats right on your phone's home screen (or lock screen on iPhone).</p>
+      <label class="field"><span>Widgets show</span><select id="wconn">
+        ${accepted().map(c => `<option value="${c.id}" ${String(p.widgetConnection ?? accepted()[0]?.id) === String(c.id) ? 'selected' : ''}>🤝 ${esc(c.name || 'You & ' + c.partner.displayName)}</option>`).join('')}
+        <option value="solo" ${p.widgetConnection === 'solo' || !accepted().length ? 'selected' : ''}>🙋 Just me</option></select></label>
+      <label class="field"><span>Preview</span>
+        <div class="row wrap" style="margin-bottom:8px">
+          <select id="wview" style="width:auto">${WVIEWS.map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select>
+          <div class="seg" id="wsize">${[['s', 'Small'], ['m', 'Medium'], ['l', 'Large']].map(([v, l]) => `<button type="button" data-v="${v}" class="${v === 'm' ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+        <iframe id="wprev" title="Widget preview" style="border:0;border-radius:22px;box-shadow:var(--shadow);background:transparent;display:block;max-width:100%"></iframe></label>
+      <details open><summary><b>🍎 iPhone (home & lock screen)</b></summary><ol class="steps small">
+        <li>Install the free <b>Scriptable</b> app from the App Store.</li>
+        <li>Tap <button class="btn sm" id="cpys" type="button">📋 Copy iPhone widget script</button></li>
+        <li>In Scriptable tap <b>+</b>, paste, and name the script <b>Scoreboard</b> (tap ▶ once to test).</li>
+        <li>Long-press your home screen → <b>Edit</b> → <b>Add Widget</b> → <b>Scriptable</b> → choose a size.</li>
+        <li>Long-press the new widget → <b>Edit Widget</b> → Script: <b>Scoreboard</b>, When Interacting: <i>Run Script</i>, Parameter: a view name from the list below (blank = automatic).</li>
+        <li>Add as many as you like, each with a different view. Lock-screen widgets work too.</li></ol></details>
+      <details style="margin-top:8px"><summary><b>🤖 Android</b></summary><ol class="steps small">
+        <li><b>Easiest:</b> install a "website widget" / "web view widget" app from the Play Store, add its widget, and give it your widget link (choose a view below and copy it).</li>
+        <li><b>Native look (KWGT):</b> in a KWGT text item use a formula like <code>$wg("${esc(base)}/api/widget/data?token=${esc(me.widgetToken)}", json, ".flat.me_score_week")$</code>.
+          Fields include <code>me_score_week</code>, <code>them_score_week</code>, <code>me_steps_today</code>, <code>me_best_streak</code>, <code>couple_streak</code>, <code>leader_week</code>, <code>total_km</code>, <code>fun_fact</code>, <code>latest_achievement</code>.</li>
+        <li>Or add the widget link to your home screen from Chrome (⋮ → Add to Home screen) for a one-tap stats card.</li></ol>
+        <div class="row" style="margin-top:6px"><button class="btn sm" id="cpyw" type="button">📋 Copy widget link for this view</button><button class="btn sm" id="cpyj" type="button">📋 Copy data URL (KWGT)</button></div></details>
+      <details style="margin-top:8px"><summary><b>🧩 Views</b></summary><ul class="small" style="padding-left:18px;margin:6px 0">
+        ${WVIEWS.map(([v, l, dsc]) => `<li><code>${v}</code> — ${l}: ${dsc}</li>`).join('')}</ul></details>
+      <div class="row" style="margin-top:10px"><button class="btn sm" id="wregen" type="button">🔄 New widget token</button><span class="tiny faint">Read-only. Resetting breaks existing widgets until you re-copy.</span></div>
     </section>
 
     <section class="card"><div class="card-head"><h2>📲 Install as an app</h2></div>
@@ -99,6 +140,27 @@ export async function render(main, [section]) {
     try { await patch('/me', { currentPin: $('#op', main).value, newPin: $('#np', main).value }); toast('PIN changed'); $('#op', main).value = $('#np', main).value = ''; } catch (err) { errToast(err); }
   };
   $('#logout', main).onclick = async () => { await post('/logout'); state.me = null; location.hash = '#/'; location.reload(); };
+
+  // Phone widgets
+  let wsize = 'm';
+  const wlink = () => `${base}/widget.html?token=${encodeURIComponent(me.widgetToken)}${$('#wview', main).value ? '&view=' + $('#wview', main).value : ''}`;
+  const drawPrev = () => {
+    const [w, h] = WSIZES[wsize];
+    const f = $('#wprev', main);
+    f.width = w; f.height = h;
+    f.src = wlink() + '&theme=' + (document.documentElement.dataset.theme || 'light');
+  };
+  drawPrev();
+  $('#wview', main).onchange = drawPrev;
+  $('#wsize', main).onclick = (e) => { const b = e.target.closest('[data-v]'); if (!b) return; wsize = b.dataset.v; $$('#wsize button', main).forEach(x => x.classList.toggle('on', x === b)); drawPrev(); };
+  $('#wconn', main).onchange = async (e) => { await savePrefs({ widgetConnection: e.target.value }); toast('Widgets updated'); drawPrev(); };
+  // Fetch the script now so the copy happens inside the tap (iOS blocks clipboard writes after an await).
+  let scriptText = '';
+  fetch(`/api/widget/scriptable.js?token=${encodeURIComponent(me.widgetToken)}`).then(r => r.text()).then(t => { scriptText = t; });
+  $('#cpys', main).onclick = () => scriptText ? copyText(scriptText) : toast('Still loading, try again', 'error');
+  $('#cpyw', main).onclick = () => copyText(wlink());
+  $('#cpyj', main).onclick = () => copyText(`${base}/api/widget/data?token=${me.widgetToken}`);
+  $('#wregen', main).onclick = async () => { await post('/me/widget-token'); await refreshMe(); toast('New widget token - re-copy your widgets'); render(main, ['phone-widgets']); };
 
   if (section) document.getElementById(section)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }

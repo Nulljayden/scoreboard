@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Scoreboard widget</title>
+<!--
+  Compact, self-refreshing stats card for home-screen "web widget" apps (Android),
+  KWGT web-image layers, desktop mini windows, wall tablets, etc.
+  URL options:  ?token=...  &view=score|streaks|steps|goals|fun|topics|couple|dashboard
+                &theme=auto|light|dark  &bg=transparent  &refresh=<minutes>
+-->
+<style>
+  :root { --bg:#ffffff; --fg:#1b1d22; --muted:#6b717d; --track:#e6e8ee; --me:#257de0; --them:#f47230; }
+  :root.dark { --bg:#16181d; --fg:#eef0f4; --muted:#9aa1ad; --track:#2a2e36; --me:#338ced; --them:#e76624; }
+  :root.clear { --bg: transparent; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--fg); font:14px/1.3 system-ui,-apple-system,Roboto,sans-serif; overflow:hidden; }
+  a.wrap { display:flex; flex-direction:column; height:100%; padding:12px 14px; color:inherit; text-decoration:none; gap:6px; }
+  .hdr { display:flex; justify-content:space-between; font-size:11px; font-weight:800; color:var(--muted); letter-spacing:.04em; }
+  .row { display:flex; align-items:center; gap:6px; } .grow { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .muted { color:var(--muted); } .small { font-size:11px; } .b { font-weight:800; }
+  .me { color:var(--me); } .them { color:var(--them); }
+  .vs { display:flex; justify-content:space-around; align-items:center; text-align:center; flex:1; }
+  .vs .av { font-size:clamp(20px, min(9vw, 17vh), 40px); line-height:1.1; } .sc { font-size:clamp(22px, min(11vw, 20vh), 46px); font-weight:900; line-height:1; }
+  .cr { font-size:.45em; vertical-align:super; }
+  .clamp2 { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .bar { height:6px; border-radius:4px; background:var(--track); overflow:hidden; display:flex; gap:2px; }
+  .bar i { display:block; height:100%; border-radius:4px; }
+  .fact { font-size:13px; }
+  .stale { font-size:9px; color:var(--muted); margin-top:auto; }
+  .err { margin:auto; text-align:center; color:var(--muted); padding:10px; }
+</style>
+</head>
+<body>
+<a class="wrap" id="w" href="/#/home" target="_top"><div class="err">Loading…</div></a>
+<script>
+const P = new URLSearchParams(location.search);
+const token = P.get('token') || '';
+const view = (P.get('view') || 'auto').toLowerCase();
+const theme = P.get('theme') || 'auto';
+const dark = theme === 'dark' || (theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+document.documentElement.classList.toggle('dark', dark);
+if (P.get('bg') === 'transparent') document.documentElement.classList.add('clear');
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const nf = (n) => n >= 10000 ? (n / 1000).toFixed(1).replace(/\.0$/, '') + 'k' : Math.round(n).toLocaleString();
+const mins = (m) => m >= 60 ? Math.floor(m / 60) + 'h ' + Math.round(m % 60) + 'm' : Math.round(m) + 'm';
+const bar = (pct, cls) => `<div class="bar"><i style="width:${Math.max(0, Math.min(100, pct))}%;background:var(--${cls})"></i></div>`;
+const split = (a, b) => { const t = a + b; return `<div class="bar">${t ? `${a ? `<i style="width:${a / t * 100}%;background:var(--me)"></i>` : ''}${b ? `<i style="width:${b / t * 100}%;background:var(--them)"></i>` : ''}` : ''}</div>`; };
+const hdr = (t) => `<div class="hdr"><span>${t}</span><span>🏆</span></div>`;
+const fact = (d, i = 0) => d.funFacts[(Math.floor(Date.now() / 3600000) + i) % d.funFacts.length];
+const big = () => innerHeight > 300;
+
+const V = {
+  score(d) {
+    if (!d.them) return V.couple(d);
+    const crown = (a, b) => a > b ? '<span class="cr">👑</span>' : '';
+    const f = fact(d);
+    return hdr('THIS WEEK') + `<div class="vs">
+      <div><div class="av">${esc(d.me.avatar)}</div><div class="sc me">${d.me.scoreWeek}${crown(d.me.scoreWeek, d.them.scoreWeek)}</div><div class="small muted">${esc(d.me.name)}</div></div>
+      <div class="muted small b">VS</div>
+      <div><div class="av">${esc(d.them.avatar)}</div><div class="sc them">${d.them.scoreWeek}${crown(d.them.scoreWeek, d.me.scoreWeek)}</div><div class="small muted">${esc(d.them.name)}</div></div></div>
+      <div class="small muted" style="text-align:center">all-time ${d.me.scoreAll}–${d.them.scoreAll}</div>
+      ${innerWidth > 220 ? `<div class="small muted clamp2">${f.icon} ${esc(f.text)}</div>` : ''}`;
+  },
+  streaks(d) {
+    return hdr('STREAKS 🔥') + (d.topics.length ? d.topics.slice(0, big() ? 8 : 4).map(t => `<div class="row"><span class="grow">${esc(t.icon)} ${innerWidth > 200 ? esc(t.name) : ''}</span>
+      <span class="b me">${t.me.today ? '✓' : ''}🔥${t.me.streak}</span>${t.them ? `<span class="b them">${t.them.today ? '✓' : ''}🔥${t.them.streak}</span>` : ''}</div>`).join('') : '<div class="muted">No topics yet</div>');
+  },
+  steps(d) {
+    return hdr('STEPS TODAY 👟') + [['me', d.me], ['them', d.them]].filter(x => x[1]).map(([c, p]) => `<div class="row"><span class="grow">${esc(p.avatar)} ${esc(p.name)}</span><span class="b ${c}">${nf(p.stepsToday)}</span></div>${bar(p.stepsToday / 100, c)}`).join('')
+      + `<div class="small muted">Total ${nf(d.totals.steps)} steps · ${nf(d.totals.km)} km</div>`;
+  },
+  goals(d) {
+    return hdr('GOALS 🎯') + (d.goals.length ? d.goals.slice(0, big() ? 5 : 3).map(g => `<div class="row"><span class="grow b">${esc(g.icon)} ${esc(g.name)}</span>${g.daysLeft !== null ? `<span class="small muted">${g.daysLeft}d left</span>` : ''}</div>
+      ${g.mode === 'together' || g.them === null ? bar(g.mode === 'together' ? g.together : g.me, 'me') : bar(g.me, 'me') + bar(g.them, 'them')}`).join('') : '<div class="muted">No goals set yet</div>');
+  },
+  fun(d) {
+    const n = big() ? 6 : innerWidth > 300 ? 3 : 1;
+    return hdr('FUN STATS ✨') + Array.from({ length: Math.min(n, d.funFacts.length) }, (_, i) => { const f = fact(d, i);
+      return `<div class="fact ${n > 1 && !big() ? 'clamp2 small' : ''}" style="${n === 1 ? 'font-size:15px;font-weight:600' : ''}">${f.icon} ${esc(f.text)}</div>`; }).join('');
+  },
+  topics(d) {
+    return hdr('WHO LEADS 🏁') + d.topics.slice(0, big() ? 7 : 3).map(t => `<div class="row"><span class="grow b">${esc(t.icon)} ${esc(t.name)}</span>
+      <span class="small muted">${t.leader === 'me' ? esc(d.me.name) + ' 👑' : t.leader === 'them' ? esc(d.them.name) + ' 👑' : t.leader === 'tie' ? 'tied' : '—'}</span></div>
+      ${t.them ? split(t.me.week, t.them.week) : bar(100, 'me')}`).join('');
+  },
+  couple(d) {
+    const box = (v, l) => `<div><div class="sc">${v}</div><div class="small muted">${l}</div></div>`;
+    return hdr(d.couple ? 'US 💞' : 'YOU') + `<div class="vs" style="flex:0;margin:6px 0">${d.couple
+      ? box('🔥' + d.couple.streak, 'couple streak') + box(d.couple.daysTogether || 0, 'days in') + (innerWidth > 220 ? box(d.couple.daysBothActive, 'both active') : '')
+      : box('🔥' + d.me.bestStreak, 'best streak') + box(d.me.achievements, 'badges')}</div>
+      <div class="small muted">⏱️ ${mins(d.totals.minutes)} · 🗺️ ${nf(d.totals.km)} km · 🗣️ ${nf(d.totals.words)} words</div>
+      ${d.latestAchievement && innerWidth > 220 ? `<div class="small clamp2">${esc(d.latestAchievement.icon)} ${esc(d.latestAchievement.who)}: ${esc(d.latestAchievement.title)}</div>` : ''}`;
+  },
+  dashboard(d) { return V.score(d) + V.streaks(d) + V.goals(d); },
+};
+
+async function draw() {
+  const el = document.getElementById('w');
+  const cacheKey = 'sbw_' + token.slice(0, 8);
+  let d, stale = false;
+  try {
+    const r = await fetch(`/api/widget/data?token=${encodeURIComponent(token)}&today=${new Date().toLocaleDateString('en-CA')}`, { cache: 'no-store' });
+    d = await r.json();
+    if (!r.ok) throw new Error(d.error || r.status);
+    localStorage.setItem(cacheKey, JSON.stringify(d));
+  } catch (e) {
+    const c = localStorage.getItem(cacheKey);
+    if (!c) { el.innerHTML = `<div class="err">🏆<br>${esc(e.message || 'Offline')}</div>`; return; }
+    d = JSON.parse(c); stale = true;
+  }
+  const v = V[view] || (big() ? V.dashboard : V.score);
+  el.innerHTML = v(d) + (stale ? '<div class="stale">offline · last data</div>' : '');
+}
+draw();
+setInterval(draw, Math.max(1, Number(P.get('refresh')) || 15) * 60000);
+addEventListener('resize', draw);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) draw(); });
+</script>
+</body>
+</html>

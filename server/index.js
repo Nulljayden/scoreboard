@@ -8,6 +8,7 @@ const { TEMPLATES, cleanMetrics } = require('./templates');
 const { topicStats, addDays, isDate, diffDays } = require('./stats');
 const { checkAchievements, awardStage, award } = require('./achievements');
 const L = require('./languages');
+const W = require('./widget');
 
 const PORT = Number(process.env.PORT || 47823);
 const PUBLIC = path.join(__dirname, '..', 'public');
@@ -165,7 +166,7 @@ route('GET', '/api/me', ({ user }) => {
   const ids = conns.flatMap(c => [c.user_a, c.user_b]);
   const users = usersById(ids);
   return {
-    user: { ...publicUser(user), prefs: JSON.parse(user.prefs), ingestToken: user.ingest_token },
+    user: { ...publicUser(user), prefs: JSON.parse(user.prefs), ingestToken: user.ingest_token, widgetToken: ensureWidgetToken(user) },
     connections: conns.map(c => connOut(c, user, users)),
   };
 });
@@ -199,6 +200,18 @@ route('PATCH', '/api/me', ({ user, body }) => {
   q.run('UPDATE users SET display_name=?, avatar=?, color=?, bio=?, prefs=?, pin_hash=? WHERE id=?',
     u.display_name, u.avatar, u.color, u.bio, u.prefs, u.pin_hash, user.id);
   return { ok: true };
+});
+
+function ensureWidgetToken(user) {
+  if (user.widget_token) return user.widget_token;
+  const t = token();
+  q.run('UPDATE users SET widget_token = ? WHERE id = ?', t, user.id);
+  return t;
+}
+route('POST', '/api/me/widget-token', ({ user }) => {
+  const t = token();
+  q.run('UPDATE users SET widget_token = ? WHERE id = ?', t, user.id);
+  return { widgetToken: t };
 });
 
 route('POST', '/api/me/ingest-token', ({ user }) => {
@@ -445,7 +458,11 @@ route('GET', '/api/export.csv', ({ user, query, res }) => {
 
 // ---------------------------------------------------------------- dashboard (home)
 route('GET', '/api/dashboard', ({ user, query, today }) => {
-  const scope = query.connection || 'solo';
+  const { topics, ...d } = buildDashboard(user, query.connection || 'solo', today);
+  return d;
+});
+
+function buildDashboard(user, scope, today, { withFeed = true } = {}) {
   const memberIds = scopeMembers(user, scope);
   const topics = accessibleTopics(user, scope).filter(t => !t.archived);
   const users = usersById(memberIds);
@@ -477,10 +494,10 @@ route('GET', '/api/dashboard', ({ user, query, today }) => {
   }
   return {
     scope, users, memberIds, score, scoreboard, streaks, goals, activity, stepsToday, today,
-    achievements: feedItems(user, scope, { limit: 6 }),
-    topicsCount: topics.length,
+    achievements: withFeed ? feedItems(user, scope, { limit: 6 }) : [],
+    topicsCount: topics.length, topics,
   };
-});
+}
 
 // ---------------------------------------------------------------- achievements board
 function achievementsByIds(ids) {
@@ -776,6 +793,38 @@ route('POST', '/api/ingest/health', ({ req, body, query, today }) => {
   else q.run("INSERT INTO entries (topic_id, user_id, date, metrics, note, source) VALUES (?, ?, ?, ?, 'Synced from phone/watch', 'health')", target.id, user.id, date, JSON.stringify(metrics));
   checkAchievements(target, user.id, today);
   return { ok: true, topic: target.name, date, metrics };
+}, { auth: false });
+
+// ---------------------------------------------------------------- phone home-screen widgets
+// Read-only, token-authenticated so widgets (Scriptable on iOS, KWGT / web widgets on Android)
+// can fetch stats without a login cookie. Uses its own token, separate from the step-sync one.
+function widgetUser(query) {
+  const tok = String(query.token || '');
+  const user = tok && q.get('SELECT * FROM users WHERE widget_token = ?', tok);
+  if (!user) throw new HttpError(401, 'Invalid widget token');
+  return user;
+}
+function widgetScope(user, query) {
+  if (query.connection) return query.connection;
+  const prefs = JSON.parse(user.prefs);
+  const accepted = myConnections(user.id);
+  if (prefs.widgetConnection && (prefs.widgetConnection === 'solo' || accepted.some(c => String(c.id) === String(prefs.widgetConnection)))) return String(prefs.widgetConnection);
+  return accepted[0] ? String(accepted[0].id) : 'solo';
+}
+route('GET', '/api/widget/data', ({ query, today }) => {
+  const user = widgetUser(query);
+  const day = isDate(query.today) ? query.today : today;
+  const scope = widgetScope(user, query);
+  return W.widgetData(user, scope, day, buildDashboard(user, scope, day, { withFeed: false }), feedItems(user, scope, { limit: 3 }));
+}, { auth: false });
+
+route('GET', '/api/widget/scriptable.js', ({ req, query, res }) => {
+  const user = widgetUser(query);
+  const proto = req.headers['x-forwarded-proto'] || 'http';
+  const base = `${proto}://${req.headers['x-forwarded-host'] || req.headers.host}`;
+  res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-store' });
+  res.end(W.scriptableScript(base, user.widget_token));
+  return undefined;
 }, { auth: false });
 
 // ---------------------------------------------------------------- HTTP plumbing
