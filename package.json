@@ -1,0 +1,13 @@
+{
+  "name": "scoreboard",
+  "version": "1.0.0",
+  "description": "Scoreboard - track, compare and celebrate progress with your partner/connections",
+  "main": "server/index.js",
+  "type": "commonjs",
+  "private": true,
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning server/index.js",
+    "dev": "DATA_DIR=./data node --disable-warning=ExperimentalWarning --watch server/index.js"
+  }
+}

@@ -1,0 +1,14 @@
+services:
+  scoreboard:
+    build: .
+    image: scoreboard:latest
+    container_name: scoreboard
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./data:/data            # SQLite database + downloaded language plans
+    environment:
+      TZ: America/New_York      # your timezone (used as a fallback for "today")
+      ALLOW_SIGNUP: "true"      # set "false" after you've both created profiles
+      # GIPHY_API_KEY: ""       # optional: enables GIF search on the Board (free key at developers.giphy.com)
