@@ -5,7 +5,7 @@ services:
     container_name: scoreboard
     restart: unless-stopped
     ports:
-      - "8080:8080"
+      - "47823:47823"
     volumes:
       - ./data:/data            # SQLite database + downloaded language plans
     environment:

@@ -9,7 +9,7 @@ const { topicStats, addDays, isDate, diffDays } = require('./stats');
 const { checkAchievements, awardStage, award } = require('./achievements');
 const L = require('./languages');
 
-const PORT = Number(process.env.PORT || 8080);
+const PORT = Number(process.env.PORT || 47823);
 const PUBLIC = path.join(__dirname, '..', 'public');
 const GIPHY_KEY = process.env.GIPHY_API_KEY || '';
 const ALLOW_SIGNUP = process.env.ALLOW_SIGNUP !== 'false';

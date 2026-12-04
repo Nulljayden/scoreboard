@@ -32,7 +32,7 @@ git clone https://github.com/nulljayden/scoreboard.git
 cd scoreboard && docker compose up -d --build
 ```
 
-Then open `http://<server-ip>:8080`.
+Then open `http://<server-ip>:47823`.
 
 ### TrueNAS SCALE (Apps → Discover → ⋮ → Install via YAML)
 
@@ -44,7 +44,7 @@ services:
     image: scoreboard:latest
     restart: unless-stopped
     ports:
-      - "8080:8080"
+      - "47823:47823"
     volumes:
       - /mnt/<pool>/apps/scoreboard:/data
     environment:
@@ -66,7 +66,7 @@ docker build -t scoreboard:latest /mnt/<pool>/apps/scoreboard-src
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `PORT` | `8080` | Listen port inside the container |
+| `PORT` | `47823` | Listen port inside the container |
 | `DATA_DIR` | `/data` | SQLite DB + downloaded language plans |
 | `TZ` | UTC | Fallback timezone. Browsers send their own local date, so streaks follow each phone's day. |
 | `ALLOW_SIGNUP` | `true` | Set `false` once everyone has a profile |
